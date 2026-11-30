@@ -54,7 +54,7 @@ Alexandros left the how to the builder; approach 1 is the builder's pick because
 - Tempo and loop length are set first; recording is against a metronome and notes snap to a grid.
 - Drums are recorded by beatboxing; low / mid / bright sounds map to kick / snare / hi-hat.
 - MIDI export per layer and for the whole loop.
-- The DAW is Ableton Live. Live ignores program changes on MIDI import, so the track name ("Bass · Finger bass") is the real handoff: each layer must arrive as its own named track/clip, exactly one loop long, at the right tempo. The program change is still written (harmless, useful elsewhere) but is not part of acceptance.
+- The DAW is Ableton Live. Live ignores program changes on MIDI import, so the track name ("Bass - Finger bass"; plain ASCII, because MIDI track names are not UTF-8 and "·" arrives garbled) is the real handoff: each layer must arrive as its own named track/clip, exactly one loop long, at the right tempo. The program change is still written (harmless, useful elsewhere) but is not part of acceptance.
 - Optional key in setup: root + major/minor, default "None (chromatic)". When set, each melodic note snaps to the nearest scale tone (ties go down). Drums are unaffected. Like tempo, it locks after the first layer.
 
 ## Builder's calls
