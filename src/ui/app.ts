@@ -63,20 +63,20 @@ export function mount(root: HTMLElement): void {
   }
 
   async function record(instrumentId: string): Promise<void> {
+    // Busy from the first click, so a second click during the permission prompt cannot start a second take.
     state.error = null;
+    state.pending = null;
+    state.phase = 'count-in';
+    state.beat = 0;
+    sync();
     try {
       await engine.init();
     } catch {
       state.error = 'Could not use the microphone. Allow microphone access for this page and try again.';
       state.phase = 'idle';
-      state.pending = null;
       return sync();
     }
     const instrument = instrumentById(instrumentId);
-    state.pending = null;
-    state.phase = 'count-in';
-    state.beat = 0;
-    sync();
     void engine.loadVariant(instrumentId, 0).catch(() => {});
     const take = await engine.record((beat, phase) => {
       state.beat = beat;
@@ -107,6 +107,7 @@ export function mount(root: HTMLElement): void {
     cancel: () => {
       state.pending = null;
       state.phase = 'idle';
+      if (state.layers.length === 0) engine.stop();
       sync();
     },
     mute: (id) => {
@@ -135,9 +136,14 @@ export function mount(root: HTMLElement): void {
     if (button && !button.hasAttribute('disabled')) actions[button.dataset.action!](button.dataset.arg ?? '');
   });
 
+  // Setup and footer controls update in place. Re-rendering here would replace the
+  // button under the pointer mid-click and drop focus from the field being edited.
   root.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement | HTMLSelectElement;
-    if (input.name === 'bpm') state.setup = { ...state.setup, bpm: clampBpm(input.value) };
+    if (input.name === 'bpm') {
+      state.setup = { ...state.setup, bpm: clampBpm(input.value) };
+      input.value = String(state.setup.bpm);
+    }
     if (input.name === 'bars') state.setup = { ...state.setup, bars: Number(input.value) };
     if (input.name === 'key') {
       const [rootNote, mode] = input.value.split(':');
@@ -145,8 +151,11 @@ export function mount(root: HTMLElement): void {
       state.setup = { ...state.setup, key };
     }
     if (input.name === 'metronome') engine.metronomeAlways = (input as HTMLInputElement).checked;
-    if (input.name === 'latency') engine.latencyOffsetMs = Number(input.value);
-    sync();
+    if (input.name === 'latency') {
+      engine.latencyOffsetMs = Number(input.value);
+      root.querySelector('#latency-ms')!.textContent = input.value;
+    }
+    engine.setSetup(state.setup);
   });
 
   function render(): void {
@@ -222,7 +231,7 @@ export function mount(root: HTMLElement): void {
       <footer>
         <button data-action="toggle" ${phase === 'count-in' || phase === 'recording' || (!layers.length && !pending) ? 'disabled' : ''}>${engine.playing ? 'Stop' : 'Play'}</button>
         <label><input type="checkbox" name="metronome" ${engine.metronomeAlways ? 'checked' : ''}> Metronome during playback</label>
-        <label title="Raise this if your notes land late, lower it if they land early.">Latency <input type="range" name="latency" min="0" max="300" value="${engine.latencyOffsetMs}"> ${engine.latencyOffsetMs} ms</label>
+        <label title="Raise this if your notes land late, lower it if they land early.">Latency <input type="range" name="latency" min="0" max="300" value="${engine.latencyOffsetMs}"> <output id="latency-ms">${engine.latencyOffsetMs}</output> ms</label>
         <button class="primary" data-action="exportAll" ${layers.length ? '' : 'disabled'}>Export loop .mid</button>
       </footer>`;
   }

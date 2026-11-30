@@ -1,6 +1,7 @@
 /** Captures raw mono microphone samples, timed against the AudioContext clock. */
 export class MicCapture {
   private node: AudioWorkletNode | null = null;
+  private opening: Promise<void> | null = null;
   private chunks: Float32Array[] = [];
   private startTime = 0;
   /** Seconds the browser reports between sound reaching the mic and samples arriving. */
@@ -10,8 +11,16 @@ export class MicCapture {
     return this.node !== null;
   }
 
-  async open(ctx: AudioContext): Promise<void> {
-    if (this.node) return;
+  /** Safe to call repeatedly; concurrent calls share one microphone stream. */
+  open(ctx: AudioContext): Promise<void> {
+    this.opening ??= this.connect(ctx).catch((error) => {
+      this.opening = null;
+      throw error;
+    });
+    return this.opening;
+  }
+
+  private async connect(ctx: AudioContext): Promise<void> {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });

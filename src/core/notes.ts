@@ -4,27 +4,38 @@ import { snapToKey } from './scale';
 import { VELOCITY, loopSteps, stepSeconds, type Note, type Setup } from './types';
 
 const HOP = 0.01;
-const MEDIAN_WIDTH = 5;
+const SMOOTH_HALF = 7; // pitch is smoothed over 150 ms, about one cycle of vibrato
+const HYSTERESIS = 0.7; // semitones the smoothed pitch must move before the note changes
 const MERGE_GAP = 0.05;
 const ONSET_SLACK = 0.03;
 const MIN_SPLIT = 0.06;
 const MIN_NOTE = 0.08;
+const SCOOP_MAX = 0.12;
+const SCOOP_INTERVAL = 2;
 
 type Span = { pitch: number; t0: number; t1: number };
 
-function medianFiltered(frames: PitchFrame[]): (number | null)[] {
-  const rounded = frames.map((f) => (f.midi === null ? null : Math.round(f.midi)));
-  const half = (MEDIAN_WIDTH - 1) / 2;
-  return rounded.map((p, i) => {
-    if (p === null) return null;
-    const near = rounded.slice(Math.max(0, i - half), i + half + 1).filter((x): x is number => x !== null);
-    near.sort((a, b) => a - b);
-    return near[Math.floor(near.length / 2)];
+/**
+ * One semitone per frame. The fractional pitch is median-smoothed within each sung
+ * stretch, then held on its current note until it clearly moves to another, so
+ * vibrato or a note sung between two semitones does not flip back and forth.
+ */
+function steadyPitches(frames: PitchFrame[]): (number | null)[] {
+  let current: number | null = null;
+  return frames.map((frame, i) => {
+    if (frame.midi === null) return (current = null);
+    const near = [frame.midi];
+    for (let k = i - 1; k >= i - SMOOTH_HALF && frames[k]?.midi != null; k--) near.push(frames[k].midi!);
+    for (let k = i + 1; k <= i + SMOOTH_HALF && frames[k]?.midi != null; k++) near.push(frames[k].midi!);
+    near.sort((x, y) => x - y);
+    const smooth = near[Math.floor(near.length / 2)];
+    if (current === null || Math.abs(smooth - current) > HYSTERESIS) current = Math.round(smooth);
+    return current;
   });
 }
 
 function spans(frames: PitchFrame[]): Span[] {
-  const pitches = medianFiltered(frames);
+  const pitches = steadyPitches(frames);
   const out: Span[] = [];
   let open: Span | null = null;
   pitches.forEach((p, i) => {
@@ -65,6 +76,22 @@ function splitAtOnsets(input: Span[], onsets: number[]): Span[] {
   return out;
 }
 
+/** A short slide up or down into a note becomes part of that note. */
+function foldScoops(input: Span[], maxSeconds: number): Span[] {
+  const out = input.map((s) => ({ ...s }));
+  for (let i = out.length - 2; i >= 0; i--) {
+    const lead = out[i];
+    const target = out[i + 1];
+    const adjacent = target.t0 - lead.t1 < ONSET_SLACK;
+    const close = lead.pitch !== target.pitch && Math.abs(lead.pitch - target.pitch) <= SCOOP_INTERVAL;
+    if (adjacent && close && lead.t1 - lead.t0 < maxSeconds) {
+      target.t0 = lead.t0;
+      out.splice(i, 1);
+    }
+  }
+  return out;
+}
+
 /**
  * Pitch frames to notes on the 16th grid. `loopStart` is where step 0 falls in the
  * recording, in seconds; the recording has a little pre-roll and post-roll around the loop.
@@ -72,7 +99,10 @@ function splitAtOnsets(input: Span[], onsets: number[]): Span[] {
 export function notesFromFrames(frames: PitchFrame[], onsets: number[], setup: Setup, loopStart: number): Note[] {
   const step = stepSeconds(setup.bpm);
   const end = loopSteps(setup);
-  const sung = splitAtOnsets(mergeAcrossShortGaps(spans(frames), onsets), onsets).filter((s) => s.t1 - s.t0 >= MIN_NOTE);
+  const scoopMax = Math.min(SCOOP_MAX, 0.7 * step); // never swallow a real 16th note
+  const sung = foldScoops(splitAtOnsets(mergeAcrossShortGaps(spans(frames), onsets), onsets), scoopMax)
+    .filter((s) => s.t1 - s.t0 >= MIN_NOTE)
+    .sort((a, b) => b.t1 - b.t0 - (a.t1 - a.t0)); // longest first, so it wins a shared step
 
   const notes: Note[] = [];
   for (const s of sung) {
@@ -82,7 +112,7 @@ export function notesFromFrames(frames: PitchFrame[], onsets: number[], setup: S
     if (start > end) continue; // entirely after the loop
     if (start === end) start = 0; // sung a hair before the loop came round
     start = Math.max(0, start);
-    if (notes.some((n) => n.start === start)) continue; // one note per step; first one sung wins
+    if (notes.some((n) => n.start === start)) continue; // one note per step; the longest wins
     notes.push({ pitch: snapToKey(s.pitch, setup.key), start, duration, velocity: VELOCITY });
   }
 

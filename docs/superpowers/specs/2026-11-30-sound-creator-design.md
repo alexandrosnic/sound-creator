@@ -109,7 +109,7 @@ Choose:   ( ) Finger bass  (•) Pick bass  ( ) Acoustic bass  ( ) Synth bass
 
 - Record the mic to a buffer, then analyse after recording stops (not live).
 - Pitch frames roughly every 10 ms; drop frames with low clarity or low level.
-- Convert to MIDI note numbers, median-filter to remove blips, group consecutive frames of the same note into one note, merge across gaps under about 50 ms, drop notes under about 80 ms.
+- Smooth the pitch over about 150 ms and hold the current note until the pitch moves more than 0.7 semitone away (so vibrato, or a note sung between two semitones, stays one note). A short slide of up to two semitones into a note becomes part of that note. Then (as first written): convert to MIDI note numbers, median-filter to remove blips, group consecutive frames of the same note into one note, merge across gaps under about 50 ms, drop notes under about 80 ms.
 - Repeated notes on one pitch ("da-da-da-da") must come out as separate notes: a note is also split wherever the energy-onset detector (the same one the drum path uses) fires inside it. Without this, bass lines collapse into one long note.
 - Quantise note starts to 16th notes; note ends to the nearest 16th, minimum one 16th. Notes are trimmed so they do not overlap.
 - Loop edges: the capture window starts an 8th note before the loop start (inside the count-in) and runs an 8th past the loop end. A note sung slightly early snaps to beat 1. Only a note whose start rounds to the loop end itself wraps to the loop start; a pickup note in the last 16th slot stays where it is. A note held past the loop end is cut at the loop end.
