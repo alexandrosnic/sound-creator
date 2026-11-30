@@ -1,0 +1,30 @@
+:root { color-scheme: light dark; --bg: #f6f5f1; --panel: #fff; --ink: #1c1b19; --dim: #6b675f; --line: #dcd8cf; --accent: #c2410c; --rec: #dc2626; }
+@media (prefers-color-scheme: dark) { :root { --bg: #151412; --panel: #201f1c; --ink: #f0ede6; --dim: #9c978c; --line: #36332e; --accent: #fb923c; --rec: #f87171; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+#app { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; }
+header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+h1 { font-size: 1.25rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+section, footer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.setup, footer, .choose-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.hint, .headphones, .count { color: var(--dim); font-size: 0.875rem; margin: 0; }
+.error { color: var(--rec); margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary, button.variant.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+input[type='number'] { width: 5em; }
+input, select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.layers ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.layers li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.layers .name { font-weight: 600; margin-right: auto; }
+.layers li.muted .name { opacity: 0.45; }
+.instruments, .variants { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.instruments button { padding: 14px 20px; font-weight: 600; }
+.stage { min-height: 190px; }
+.beat { font-size: 5rem; font-weight: 700; line-height: 1; min-height: 5rem; font-variant-numeric: tabular-nums; color: var(--dim); }
+.beat.recording { color: var(--rec); }
+.octave { margin-right: auto; }
+footer .primary { margin-left: auto; }
