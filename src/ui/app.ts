@@ -1,8 +1,7 @@
 import { Engine, type Phase } from '../audio/engine';
-import { drumsFromAudio } from '../core/drums';
+import type { AnalyseRequest } from '../audio/analyse.worker';
 import { INSTRUMENTS, instrumentById } from '../core/instruments';
 import { buildMidi, fileName, trackName } from '../core/midi';
-import { melodyFromAudio } from '../core/notes';
 import { shiftOctave } from '../core/scale';
 import { clampBpm, type Key, type Layer, type Note, type Setup } from '../core/types';
 import { download } from './download';
@@ -19,6 +18,18 @@ type State = {
 
 const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const BARS = [1, 2, 4, 8];
+
+function analyse(request: AnalyseRequest): Promise<Note[]> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('../audio/analyse.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Note[]>) => {
+      resolve(e.data);
+      worker.terminate();
+    };
+    worker.onerror = reject;
+    worker.postMessage(request);
+  });
+}
 
 export function mount(root: HTMLElement): void {
   const engine = new Engine();
@@ -83,8 +94,7 @@ export function mount(root: HTMLElement): void {
       state.phase = phase;
       render();
     });
-    const extract = instrument.drums ? drumsFromAudio : melodyFromAudio;
-    const rawNotes = extract(take.samples, take.sampleRate, state.setup, take.loopStart);
+    const rawNotes = await analyse({ ...take, setup: state.setup, drums: instrument.drums });
     state.pending = { instrumentId, rawNotes, octave: instrument.octaveShift, variant: 0, soundError: false };
     state.phase = 'choosing';
     await chooseVariant(0);

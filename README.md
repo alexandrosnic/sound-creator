@@ -19,6 +19,17 @@ Open the printed `localhost` address in Chrome and allow microphone access.
 npm test
 ```
 
+End-to-end check in headless Chrome with a fake microphone (needs the dev server on port 5179):
+
+```
+npm run dev -- --port 5179 &
+npm run e2e
+```
+
+## What is hand-written
+
+Everything that turns sound into notes lives in `src/core` and imports no third-party code: the pitch detector (McLeod method), the FFT, attack detection, the note decoder (smoothing, hysteresis, scoop folding, quantising), the beatbox classifier and the MIDI file writer. The loop scheduler and microphone capture in `src/audio` are hand-written too. The only runtime dependency is `smplr`, which plays back the instrument samples.
+
 Design and plan are in `docs/superpowers/`.
 
 ## How to use it
