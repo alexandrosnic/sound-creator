@@ -11,3 +11,4 @@
 - The app screen: setup (tempo, length, optional key), instrument buttons, count-in and recording display, sound chooser with octave shift, layer list (mute, delete, per-layer export), full-loop export.
 - After review: held notes with vibrato (or sung between two semitones) stay one note; a short scoop into a note is folded into it; when two notes land on one step the longer wins.
 - After review: setup fields no longer swallow the next click or lose focus; the screen is busy from the first click on an instrument; cancelling the only take stops playback; the microphone is opened once.
+- Added the MIT licence.
